@@ -34,6 +34,33 @@ test('relative days and weekdays', () => {
   assert.equal(when(parse('Standup', 'Standup moved to next Wednesday 9:00')), '2026-12-30 09:00');
 });
 
+test('recognizes end-of-month dates across month lengths and leap years', () => {
+  assert.equal(when(parse('Submission deadline', 'Please submit by the end of the month.')), '2026-12-31');
+  const endOfFebruary = (y) => parseEmail_({
+    subject: 'Submission deadline', body: 'Please submit by the end of this month.',
+  }, { y, m: 2, d: 10, wd: 3 });
+  assert.equal(when(endOfFebruary(2027)), '2027-02-28');
+  assert.equal(when(endOfFebruary(2028)), '2028-02-29');
+});
+
+test('recognizes a day offset and handles crossing the end of the month', () => {
+  assert.equal(when(parse('Team meeting', 'The team meeting is in 3 days at 14:30.')), '2026-12-26 14:30');
+  assert.equal(when(parse('Appointment', 'Please come in 10 days.')), '2027-01-02');
+  assert.equal(when(parse('Appointment', 'Please come in 1 day.')), '2026-12-24');
+  assert.equal(parse('Receipt', 'Your parcel should arrive in 3 days.'), null);
+  assert.equal(parse('Meeting', 'In 3 weekdays.'), null);
+});
+
+test('recognizes half-past hours with or without a meridiem', () => {
+  assert.equal(when(parse('Team meeting', 'Tomorrow at half past two.')), '2026-12-24 02:30');
+  assert.equal(when(parse('Team meeting', 'Tomorrow at half past two p.m.')), '2026-12-24 14:30');
+  const midnight = parse('Team meeting', 'Tomorrow at half past 12 AM UTC.');
+  assert.equal(when(midnight), '2026-12-24 00:30');
+  assert.equal(midnight.time.offset, 0);
+  assert.equal(when(parse('Team meeting', 'Tomorrow, half past thirteen.')), '2026-12-24');
+  assert.equal(when(parse('Team meeting', 'Tomorrow, half past 2:40.')), '2026-12-24 02:40');
+});
+
 test('a date without a year rolls into next year when needed', () => {
   assert.equal(when(parse('Workshop', 'The workshop is on 15 Jan at 3pm')), '2027-01-15 15:00');
   assert.equal(when(parse('Party', 'Party on Dec 28 at 7pm!')), '2026-12-28 19:00');

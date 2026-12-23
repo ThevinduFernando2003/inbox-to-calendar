@@ -123,6 +123,16 @@ function findDates_(lower, ref, opts) {
   }
 
   var base = dayNum_(ref.y, ref.m, ref.d);
+  re = /\bend of (?:the |this )?month\b/g;
+  while ((mt = re.exec(lower))) {
+    var lastDay = new Date(Date.UTC(ref.y, ref.m, 0)).getUTCDate();
+    add(ref.y, ref.m, lastDay, mt.index, mt[0].length);
+  }
+  re = /\bin[ \t]+(\d{1,3})[ \t]+days?\b/g;
+  while ((mt = re.exec(lower))) {
+    var daysLater = fromDayNum_(base + +mt[1]);
+    add(daysLater.y, daysLater.m, daysLater.d, mt.index, mt[0].length);
+  }
   re = /\bday after tomorrow\b/g;
   while ((mt = re.exec(lower))) { var p2 = fromDayNum_(base + 2); add(p2.y, p2.m, p2.d, mt.index, mt[0].length); }
   re = /\btomorrow\b/g;
@@ -181,6 +191,17 @@ function findTimes_(lower) {
     taken.push([mt.index, mt.index + mt[0].length]);
   }
   function free(i) { return !taken.some(function (t) { return i >= t[0] && i < t[1]; }); }
+  var hourWords = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  re = new RegExp('\\bhalf past[ \\t]+(' + hourWords.join('|') +
+    '|1[0-2]|[1-9])\\b(?!:)(?:[ \\t]*' + AP + '(?![a-z]))?', 'g');
+  while ((mt = re.exec(lower))) {
+    var hour = Number(mt[1]) || hourWords.indexOf(mt[1]) + 1;
+    var end = re.lastIndex;
+    var overlapsRange = taken.some(function (t) { return mt.index < t[1] && end > t[0]; });
+    if (overlapsRange) continue;
+    out.push({ h: to24_(hour, mt[2]), min: 30, index: mt.index, len: end - mt.index, offset: tzAfter_(lower, end) });
+    taken.push([mt.index, end]);
+  }
   re = new RegExp('\\b(\\d{1,2})(?::(\\d{2}))?\\s*' + AP + '(?![a-z])', 'g');
   while ((mt = re.exec(lower))) {
     if (!free(mt.index)) continue;
