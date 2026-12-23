@@ -1,0 +1,13 @@
+{
+  "name": "inbox-to-calendar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Google Apps Script that turns meeting and important-date emails into Google Calendar events with reminders.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "login": "npx @google/clasp@2 login",
+    "create": "npx @google/clasp@2 create --type webapp --title \"Inbox to Calendar\" --rootDir src",
+    "push": "npx @google/clasp@2 push --force"
+  }
+}

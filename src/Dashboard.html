@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <style>
+    :root { --bg:#f5f7fb; --card:#fff; --text:#111827; --muted:#6b7280; --line:#e5e7eb; --brand:#1a73e8; --ok:#188038; --bad:#d93025; --soft:#e8f0fe; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --card:#181b21; --text:#e8eaed; --muted:#9aa0a6; --line:#2a2f37; --brand:#8ab4f8; --ok:#81c995; --bad:#f28b82; --soft:#1e2a3d; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 40px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    header .logo { width: 40px; height: 40px; border-radius: 10px; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 22px; }
+    h1 { font-size: 20px; margin: 0; }
+    h2 { font-size: 15px; margin: 0 0 10px; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12.5px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+    .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px; font-weight: 600; font-size: 13px; }
+    .pill.on { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+    .pill.off { background: color-mix(in srgb, var(--bad) 15%, transparent); color: var(--bad); }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+    .stat { background: var(--soft); border-radius: 10px; padding: 10px; }
+    .stat b { display: block; font-size: 20px; }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    button { font: inherit; font-weight: 600; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 8px 14px; border-radius: 9px; cursor: pointer; }
+    button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    button:disabled { opacity: .55; cursor: default; }
+    ul.list { list-style: none; margin: 0; padding: 0; }
+    ul.list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+    ul.list li:first-child { border-top: 0; }
+    .when { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .kind { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-right: 6px; }
+    .kind.added { color: var(--ok); } .kind.error, .kind.cancelled { color: var(--bad); } .kind.updated { color: var(--brand); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+    label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-weight: 500; }
+    input, select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
+    .full { grid-column: 1 / -1; }
+    .help { font-weight: 400; }
+    .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #202124; color: #fff; padding: 10px 16px; border-radius: 10px; opacity: 0; transition: .2s; pointer-events: none; }
+    .toast.show { opacity: 1; }
+    @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, 1fr); } .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">📅</div>
+    <div><h1>Inbox to Calendar</h1><div id="who" class="muted small">Loading…</div></div>
+  </header>
+
+  <div class="card">
+    <div class="status">
+      <div>
+        <span id="state" class="pill">…</span>
+        <span id="last" class="muted small" style="margin-left:8px"></span>
+      </div>
+      <div class="btns">
+        <button id="scan" class="primary">Check email now</button>
+        <button id="rescan">Rescan last 30 days</button>
+        <button id="toggle"></button>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="muted small">Upcoming added</span><b id="n-up">–</b></div>
+      <div class="stat"><span class="muted small">Last check: emails read</span><b id="n-scan">–</b></div>
+      <div class="stat"><span class="muted small">Last check: added</span><b id="n-add">–</b></div>
+      <div class="stat"><span class="muted small">Reminders</span><b id="n-rem" style="font-size:15px">–</b></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Coming up (added from your email)</h2>
+    <ul id="upcoming" class="list"></ul>
+  </div>
+
+  <div class="card">
+    <h2>Recent activity</h2>
+    <ul id="log" class="list"></ul>
+  </div>
+
+  <div class="card">
+    <h2>Settings</h2>
+    <form id="settings" class="grid">
+      <label>Reminders (minutes before, comma-separated)
+        <input name="reminderMinutes" placeholder="1440, 60"><span class="help small">1440 = 1 day, 60 = 1 hour</span></label>
+      <label>Meeting length when the email gives no end time (minutes)
+        <input name="defaultDurationMin" type="number" min="5" max="1440"></label>
+      <label>Dates without a time (deadlines, birthdays) go in at
+        <input name="specialDateTime" type="time"></label>
+      <label>How to read 05/01/2027
+        <select name="dateOrder"><option value="DMY">5 January (day first)</option><option value="MDY">May 1 (month first)</option></select></label>
+      <label>First scan / rescan looks back (days)
+        <input name="lookbackDays" type="number" min="1" max="90"></label>
+      <label>Calendar ID (empty = your main calendar)
+        <input name="calendarId" placeholder="e.g. abc123@group.calendar.google.com"></label>
+      <label class="full">Only watch these addresses (optional, comma-separated; leave empty to watch everything)
+        <input name="onlyAddresses" placeholder="me@gmail.com, me@work.com"></label>
+      <label class="check"><input type="checkbox" name="specialDatesAllDay"> Make date-only items all-day events</label>
+      <label class="check"><input type="checkbox" name="skipPromotions"> Ignore Promotions, Social and Forums</label>
+      <label class="check"><input type="checkbox" name="includeSent"> Also read emails I send</label>
+      <label class="check"><input type="checkbox" name="notify"> Email me a summary when events are added</label>
+      <label class="check"><input type="checkbox" name="colorize"> Colour added events light blue</label>
+      <div class="full btns"><button class="primary" type="submit">Save settings</button></div>
+    </form>
+  </div>
+
+  <p class="muted small">Runs inside your own Google account. Your emails are read only by this script and never sent anywhere else. Only you can open this page.</p>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var data = null;
+
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(function () { t.classList.remove('show'); }, 3000); }
+  function li(left, right, kind) {
+    var el = document.createElement('li');
+    var a = document.createElement('span');
+    if (kind) { var k = document.createElement('span'); k.className = 'kind ' + kind; k.textContent = kind; a.appendChild(k); }
+    a.appendChild(document.createTextNode(left));
+    var b = document.createElement('span'); b.className = 'when'; b.textContent = right || '';
+    el.appendChild(a); el.appendChild(b);
+    return el;
+  }
+  function ago(t) {
+    if (!t) return 'never';
+    var m = Math.round((Date.now() - t) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago';
+  }
+  function fmtMins(list) {
+    return list.map(function (m) { return m % 1440 === 0 ? (m / 1440) + ' day' + (m > 1440 ? 's' : '') : m % 60 === 0 ? (m / 60) + ' h' : m + ' min'; }).join(' + ') + ' before';
+  }
+
+  function render(d) {
+    data = d;
+    $('who').textContent = d.email + ' → ' + d.calendar + ' (' + d.timeZone + ')';
+    var on = d.scheduled && !d.settings.paused;
+    $('state').className = 'pill ' + (on ? 'on' : 'off');
+    $('state').textContent = on ? '● On: checks every 15 minutes' : '● Off';
+    $('toggle').textContent = on ? 'Turn off' : 'Turn on';
+    $('last').textContent = 'Last checked ' + ago(d.lastRun);
+    $('n-up').textContent = d.upcoming.length;
+    $('n-scan').textContent = d.lastResult ? d.lastResult.scanned : '–';
+    $('n-add').textContent = d.lastResult ? d.lastResult.created : '–';
+    $('n-rem').textContent = fmtMins(d.settings.reminderMinutes);
+
+    var up = $('upcoming'); up.textContent = '';
+    if (!d.upcoming.length) up.appendChild(li('Nothing yet. New meetings and dates from your email will appear here.', ''));
+    d.upcoming.forEach(function (e) { up.appendChild(li(e.title, e.when)); });
+
+    var lg = $('log'); lg.textContent = '';
+    if (!d.log.length) lg.appendChild(li('No activity yet.', ''));
+    d.log.forEach(function (e) { lg.appendChild(li(e.text, new Date(e.t).toLocaleString(), e.kind)); });
+
+    var f = $('settings');
+    var s = d.settings;
+    f.reminderMinutes.value = s.reminderMinutes.join(', ');
+    f.defaultDurationMin.value = s.defaultDurationMin;
+    f.specialDateTime.value = s.specialDateTime;
+    f.dateOrder.value = s.dateOrder;
+    f.lookbackDays.value = s.lookbackDays;
+    f.calendarId.value = s.calendarId;
+    f.onlyAddresses.value = s.onlyAddresses;
+    ['specialDatesAllDay', 'skipPromotions', 'includeSent', 'notify', 'colorize'].forEach(function (k) { f[k].checked = !!s[k]; });
+  }
+
+  function load() {
+    google.script.run.withSuccessHandler(render).withFailureHandler(function (e) { toast('Error: ' + e.message); }).getDashboard();
+  }
+
+  function run(btn, fn, arg, done) {
+    btn.disabled = true;
+    var label = btn.textContent;
+    btn.textContent = 'Working…';
+    google.script.run
+      .withSuccessHandler(function (r) { btn.disabled = false; btn.textContent = label; if (done) done(r); load(); })
+      .withFailureHandler(function (e) { btn.disabled = false; btn.textContent = label; toast('Error: ' + e.message); })[fn](arg);
+  }
+
+  function scanDone(r) {
+    if (r && r.busy) return toast('A check is already running. Try again in a minute.');
+    toast('Read ' + r.scanned + ' emails, added ' + r.created + ' events' + (r.updated ? ', updated ' + r.updated : '') + '.');
+  }
+  $('scan').onclick = function () { run(this, 'apiScanNow', null, scanDone); };
+  $('rescan').onclick = function () { run(this, 'apiRescan', 30, scanDone); };
+  $('toggle').onclick = function () {
+    var on = data && data.scheduled && !data.settings.paused;
+    run(this, on ? 'apiTurnOff' : 'apiTurnOn', null, function () { toast(on ? 'Turned off. Events already added stay in your calendar.' : 'Turned on.'); });
+  };
+  $('settings').onsubmit = function (e) {
+    e.preventDefault();
+    var f = e.target;
+    var input = {};
+    ['reminderMinutes', 'defaultDurationMin', 'specialDateTime', 'dateOrder', 'lookbackDays', 'calendarId', 'onlyAddresses'].forEach(function (k) { input[k] = f[k].value; });
+    ['specialDatesAllDay', 'skipPromotions', 'includeSent', 'notify', 'colorize'].forEach(function (k) { input[k] = f[k].checked; });
+    run(f.querySelector('button'), 'apiSaveSettings', input, function () { toast('Settings saved.'); });
+  };
+  load();
+</script>
+</body>
+</html>
