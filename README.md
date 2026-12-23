@@ -56,6 +56,7 @@ Shows whether it's on, when it last checked, upcoming events it added, and recen
 - **Turn off.** Events already added stay in your calendar.
 
 ## Limits
+- The parser recognizes common Spanish dates and times such as “reunión el 5 de enero a las 10” and “el próximo miércoles”.
 - Reading natural language is never perfect. Unusual date formats may be missed, and occasionally a non-event email with a date and a word like "meeting" may be added. Added events are light blue and link to their email, so they're easy to check or delete.
 - Google's free quotas allow roughly 90 minutes of script time per day for personal accounts, which is plenty for checks every 15 minutes.
 - Invitations Gmail already put in your calendar are found by their ID; only reminders are added to them.

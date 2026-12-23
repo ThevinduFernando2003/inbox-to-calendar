@@ -18,6 +18,12 @@ var WEEKDAYS_ = {
 var MONTH_RE_ = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
 var WEEKDAY_RE_ = 'mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:rsday|rs|r)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?';
 
+var SPANISH_MONTHS_ = {
+  enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8,
+  septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12,
+};
+var SPANISH_WEEKDAYS_ = { domingo: 0, lunes: 1, martes: 2, miércoles: 3, jueves: 4, viernes: 5, sábado: 6 };
+
 /** Words that suggest an email is about something to attend or remember. */
 var EVENT_WORDS_ = [
   'meeting', 'meet', 'call', 'interview', 'appointment', 'webinar', 'conference', 'session', 'workshop',
@@ -26,9 +32,10 @@ var EVENT_WORDS_ = [
   'scheduled', 'rescheduled', 'reminder', 'demo', 'sync', 'standup', 'stand-up', 'one-on-one', '1:1',
   'catch up', 'catch-up', 'birthday', 'anniversary', 'wedding', 'party', 'ceremony', 'orientation',
   'training', 'hearing', 'consultation', 'visit', 'viva', 'presentation', 'launch', 'hackathon',
+  'reunión', 'entrevista', 'cita', 'taller', 'recordatorio', 'fecha límite',
   'zoom', 'google meet', 'microsoft teams', 'teams meeting', 'deliver', 'delivery', 'pickup', 'pick up',
 ];
-var DEADLINE_WORDS_ = /\b(deadline|due|submit by|submission|expires?|last day)\b/;
+var DEADLINE_WORDS_ = /\b(deadline|due|submit by|submission|expires?|last day|fecha límite)\b/;
 
 var TZ_ABBR_ = {
   utc: 0, gmt: 0, bst: 60, cet: 60, cest: 120, eet: 120, eest: 180, ist: 330, pkt: 300, sgt: 480,
@@ -59,7 +66,7 @@ function stripQuoted_(text) {
   for (var i = 0; i < lines.length; i++) {
     var l = lines[i];
     if (/^\s*>/.test(l)) continue;
-    if (/^\s*On\b.{4,200}\bwrote:\s*$/i.test(l)) break;
+    if (/^\s*On\b.{4,200}\bwrote:\s*$/i.test(l) || /^\s*El\b.{4,200}\bescribió:\s*$/i.test(l.normalize('NFC'))) break;
     if (/^-{2,}\s*Original Message/i.test(l)) break;
     if (/^\s*From:\s.+/i.test(l) && /^\s*Sent:\s/i.test(lines[i + 1] || '') && out.length > 2) break;
     out.push(l);
@@ -113,6 +120,13 @@ function findDates_(lower, ref, opts) {
     add(mt[4] ? +mt[4] : inferYear_(m2, +mt[3], ref), m2, +mt[3], mt.index, mt[0].length);
   }
 
+  re = new RegExp('\\b(\\d{1,2})[ \\t]+de[ \\t]+(' + Object.keys(SPANISH_MONTHS_).join('|') +
+    ')\\b(?:[ \\t]+(?:de|del)[ \\t]+(\\d{4})\\b)?', 'g');
+  while ((mt = re.exec(lower))) {
+    var spanishMonth = SPANISH_MONTHS_[mt[2]];
+    add(mt[3] ? +mt[3] : inferYear_(spanishMonth, +mt[1], ref), spanishMonth, +mt[1], mt.index, mt[0].length);
+  }
+
   re = /\b(\d{1,2})[\/.](\d{1,2})[\/.](\d{4}|\d{2})\b/g;
   while ((mt = re.exec(lower))) {
     var a = +mt[1];
@@ -140,6 +154,16 @@ function findDates_(lower, ref, opts) {
     if (mt[1] === 'next' && diff === 0) diff = 7;
     var pw = fromDayNum_(base + diff);
     add(pw.y, pw.m, pw.d, mt.index, mt[0].length, true);
+  }
+  re = new RegExp('\\b(?:(?:el[ \\t]+)?próximo|este|el)[ \\t]+(' +
+    Object.keys(SPANISH_WEEKDAYS_).join('|') + ')\\b', 'g');
+  while ((mt = re.exec(lower))) {
+    // An explicit date, as in "el viernes 5 de enero", supplies the date itself.
+    if (/^[ \t]*,?[ \t]+\d/.test(lower.slice(re.lastIndex))) continue;
+    var spanishDiff = (SPANISH_WEEKDAYS_[mt[1]] - ref.wd + 7) % 7;
+    if (spanishDiff === 0 && mt[0].indexOf('próximo') !== -1) spanishDiff = 7;
+    var spanishDay = fromDayNum_(base + spanishDiff);
+    add(spanishDay.y, spanishDay.m, spanishDay.d, mt.index, mt[0].length, true);
   }
   return cands.sort(function (x, y2) { return x.index - y2.index; });
 }
@@ -189,6 +213,18 @@ function findTimes_(lower) {
     out.push({ h: h, min: +mt[2] || 0, index: mt.index, len: mt[0].length, offset: tzAfter_(lower, mt.index + mt[0].length) });
     taken.push([mt.index, mt.index + mt[0].length]);
   }
+  // A bare hour is meaningful after "a la" or "a las", but not elsewhere.
+  re = /\b(a[ \t]+las?[ \t]+)(\d{1,2})(?::([0-5]\d))?(?:[ \t]*([ap])\.?[ \t]*m\.?)?(?![\d:\p{L}])/gu;
+  while ((mt = re.exec(lower))) {
+    var hourStart = mt.index + mt[1].length;
+    var hour = +mt[2];
+    if (!free(hourStart) || hour > 23 || (mt[4] && (hour < 1 || hour > 12))) continue;
+    out.push({
+      h: to24_(hour, mt[4]), min: +mt[3] || 0, index: hourStart, len: mt[0].length - mt[1].length,
+      offset: tzAfter_(lower, re.lastIndex),
+    });
+    taken.push([hourStart, re.lastIndex]);
+  }
   re = /\b([01]?\d|2[0-3]):([0-5]\d)\b(?!\s*(?:a\.?m|p\.?m))/g;
   while ((mt = re.exec(lower))) {
     if (!free(mt.index)) continue;
@@ -202,7 +238,7 @@ function findTimes_(lower) {
 /** Turn a subject line into a clean event title, or null for calendar replies (Accepted:, Declined: …). */
 function cleanSubject_(subject) {
   var s = String(subject || '').replace(/\s+/g, ' ').trim();
-  if (/^(accepted|declined|tentative(ly accepted)?|tentative):/i.test(s)) return null;
+  if (/^(accepted|declined|tentative(ly accepted)?|tentative|aceptad[oa]|rechazad[oa]):/i.test(s)) return null;
   s = s.replace(/^((re|fw|fwd|aw|sv|wg)\s*(\[\d+\])?\s*:\s*)+/i, '');
   s = s.replace(/^(updated )?invitation( \(updated\))?:\s*/i, '');
   s = s.replace(/\s@\s.*$/, ''); // Google invites: "Title @ Mon Jan 5, 2027 10am - 11am (GMT+5:30) (me@x.com)"
@@ -225,8 +261,8 @@ function parseEmail_(email, ref, opts) {
   var title = cleanSubject_(subject);
   if (title === null) return null;
   var body = stripQuoted_(email.body).slice(0, 8000);
-  var lower = (subject + '\n' + body).toLowerCase();
-  var subjEnd = subject.toLowerCase().length;
+  var lower = (subject + '\n' + body).normalize('NFC').toLowerCase();
+  var subjEnd = subject.normalize('NFC').toLowerCase().length;
 
   var kws = findKeywords_(lower);
   if (!kws.length) return null;
@@ -273,7 +309,7 @@ function parseEmail_(email, ref, opts) {
     link: linkMatch ? linkMatch[0] : null,
     keyword: kws[0].word,
     deadline: deadline,
-    cancelled: /\b(cancell?ed|cancell?ation|called off|postponed)\b/i.test(subject),
+    cancelled: /\b(cancell?ed|cancell?ation|called off|postponed|cancelad[oa]|pospuest[oa])\b/i.test(subject),
   };
 }
 
