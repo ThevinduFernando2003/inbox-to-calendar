@@ -1,0 +1,31 @@
+name: An email was missed or read wrong
+description: A meeting or date wasn't added, or got the wrong date/time
+labels: [parser, good first issue]
+body:
+  - type: markdown
+    attributes:
+      value: "**Remove names, addresses, links and anything private** before pasting. Only the wording around the date matters."
+  - type: input
+    id: subject
+    attributes:
+      label: Subject (anonymised)
+      placeholder: "Interview with ACME"
+  - type: textarea
+    id: text
+    attributes:
+      label: The sentence with the date/time (anonymised)
+      placeholder: "Your interview is on Thu 7/1 at half past two"
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: What should have been added?
+      placeholder: "7 January 2027, 14:30"
+    validations:
+      required: true
+  - type: input
+    id: settings
+    attributes:
+      label: Your date order setting and time zone
+      placeholder: "Day first, Asia/Colombo"

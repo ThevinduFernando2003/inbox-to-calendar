@@ -25,6 +25,7 @@ It ignores quoted old replies, the Promotions, Social and Forums tabs (configura
 
 ## Install (about 5 minutes)
 1. Go to **https://script.google.com** → **New project**. Name it *Inbox to Calendar*.
+   (Get the files by downloading this repo: **Code → Download ZIP**.)
 2. In the editor, delete the sample code in `Code.gs` and paste [`src/Code.gs`](src/Code.gs).
 3. Click **+** → **Script**, name it `Parser`, and paste [`src/Parser.gs`](src/Parser.gs).
 4. Click **+** → **HTML**, name it `Dashboard`, and paste [`src/Dashboard.html`](src/Dashboard.html).
@@ -65,4 +66,7 @@ npm test   # parser tests + end-to-end tests with stand-ins for Gmail and Calend
 ```
 `src/Parser.gs` holds all the text understanding with no Google services, so most improvements, such as new date formats or languages, can be tested locally. Add a case to `tests/parser.test.js`.
 
-MIT License
+## Contributing
+Missed an email or got a date wrong? Open an issue with the (anonymised) wording, or teach the parser yourself: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+See also [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md). Licensed under [MIT](LICENSE).

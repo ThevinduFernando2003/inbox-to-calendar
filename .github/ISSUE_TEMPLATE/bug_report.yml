@@ -1,0 +1,11 @@
+name: Bug report
+description: Something else isn't working
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include any error from the dashboard's Recent activity or the Apps Script Executions page. Remove private details.
+    validations:
+      required: true

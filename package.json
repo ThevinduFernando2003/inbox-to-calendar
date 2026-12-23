@@ -4,6 +4,7 @@
   "private": true,
   "description": "Google Apps Script that turns meeting and important-date emails into Google Calendar events with reminders.",
   "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/ThevinduFernando2003/inbox-to-calendar.git" },
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
     "login": "npx @google/clasp@2 login",
