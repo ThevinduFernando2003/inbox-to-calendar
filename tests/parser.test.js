@@ -109,3 +109,32 @@ test('parses calendar invite files', () => {
   const utc = parseICS_('BEGIN:VEVENT\nDTSTART:20270105T043000Z\nSUMMARY:x\nEND:VEVENT')[0];
   assert.equal(utc.start.utc, true);
 });
+
+test('recognizes Spanish meetings with named dates and times', () => {
+  assert.equal(when(parse('Reunión de equipo', 'Nos vemos el martes, 5 de enero a las 10.')), '2027-01-05 10:00');
+  assert.equal(when(parse('Entrevista', 'La entrevista es el 8 de enero de 2027 a las 14:30.')), '2027-01-08 14:30');
+  assert.equal(when(parse('Cita', 'Tengo una cita el 24 de diciembre a la 1 p. m.')), '2026-12-24 13:00');
+});
+
+test('recognizes qualified Spanish weekdays and local month spelling', () => {
+  assert.equal(when(parse('Reunión', 'La reunión es el próximo miércoles a las 9.')), '2026-12-30 09:00');
+  assert.equal(when(parse('Reunión', 'La reunión es el viernes.')), '2026-12-25');
+  assert.equal(when(parse('Reunión', 'El viernes, 8 de enero de 2027 a las 23:15.')), '2027-01-08 23:15');
+  assert.equal(parse('Reunión', 'El 5 de enero a las 10 CET.')?.time.offset, 60);
+  assert.equal(when(parse('Taller', 'El taller será el 5 de setiembre del 2027.')), '2027-09-05');
+});
+
+test('keeps Spanish non-events, acknowledgments and invalid dates out', () => {
+  assert.equal(parse('Recibo', 'Tu compra del 5 de enero.'), null);
+  assert.equal(parse('Aceptada: Reunión', 'El 5 de enero a las 10.'), null);
+  assert.equal(parse('Re: Reunión', 'Gracias.\nEl 23 dic 2026, Ana escribió:\nReunión el 5 de enero a las 10.'), null);
+  assert.equal(parse('Reunión', 'El 31 de febrero a las 10.'), null);
+  assert.equal(when(parse('Reunión', 'El 5 de enero a las 25.')), '2027-01-05');
+});
+
+test('marks Spanish cancellations and preserves 24-hour clock precedence', () => {
+  const cancelled = parse('Reunión cancelada', 'El 5 de enero a las 10.');
+  assert.equal(cancelled?.cancelled, true);
+  assert.equal(when(parse('Reunión', 'El 5 de enero a las 10:30 - 11:30.')), '2027-01-05 10:30');
+  assert.equal(parse('Reunión', 'El 5 de enero a las 10:30 - 11:30.')?.durationMin, 60);
+});
