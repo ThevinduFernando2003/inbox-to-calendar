@@ -52,6 +52,7 @@ Shows whether it's on, when it last checked, upcoming events it added, and recen
 - Change the reminders (e.g. `1440, 60`, or add `10080` for a week before)
 - Set the meeting length when an email gives no end time, and the time used for date-only items (default 9:00, or make them all-day)
 - Choose how to read dates like 05/01/2027 (day first or month first)
+- Relative phrases include “in 3 days” and “end of the month”, based on when the email was received. “Half past two” means 02:30 unless the message specifies p.m.
 - Choose the calendar, the addresses to watch, and the summary emails
 - **Turn off.** Events already added stay in your calendar.
 
