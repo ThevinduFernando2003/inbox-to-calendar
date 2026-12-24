@@ -186,6 +186,15 @@ function to24_(h, ap) {
   return h;
 }
 
+/**
+ * A time with no am/pm: hours 1-6 almost always mean the afternoon ("half past two", "3:30"),
+ * since meetings are rarely between 1 and 6 in the morning. Written with a leading zero ("02:30")
+ * it is clearly 24-hour time and stays as it is.
+ */
+function guessPm_(h, raw) {
+  return h >= 1 && h <= 6 && !/^0/.test(String(raw || '')) ? h + 12 : h;
+}
+
 function tzAfter_(lower, end) {
   var tail = lower.slice(end, end + 24);
   var mt = /^\s*\(?\s*(?:gmt|utc)\s*([+\-−])\s*(\d{1,2})(?::?(\d{2}))?/.exec(tail);
@@ -209,6 +218,11 @@ function findTimes_(lower) {
     var ap2 = mt[6];
     var ap1 = mt[3] || (ap2 ? (h1 > h2 && h1 !== 12 && ap2.charAt(0) === 'p' ? 'am' : ap2) : null);
     var s = { h: to24_(h1, ap1), min: +mt[2] || 0, endH: to24_(h2, ap2 || ap1), endMin: +mt[5] || 0, index: mt.index, len: mt[0].length };
+    if (!ap1 && !ap2) {
+      s.h = guessPm_(h1, mt[1]);
+      s.endH = guessPm_(h2, mt[4]);
+      if (s.endH < s.h && s.endH + 12 <= 23) s.endH += 12; // "6:30-7:30" stays in order
+    }
     if (s.h > 23 || s.endH > 23 || s.min > 59 || s.endMin > 59) continue;
     s.offset = tzAfter_(lower, mt.index + mt[0].length);
     out.push(s);
@@ -223,7 +237,7 @@ function findTimes_(lower) {
     var end = re.lastIndex;
     var overlapsRange = taken.some(function (t) { return mt.index < t[1] && end > t[0]; });
     if (overlapsRange) continue;
-    out.push({ h: to24_(hour, mt[2]), min: 30, index: mt.index, len: end - mt.index, offset: tzAfter_(lower, end) });
+    out.push({ h: mt[2] ? to24_(hour, mt[2]) : guessPm_(hour, mt[1]), min: 30, index: mt.index, len: end - mt.index, offset: tzAfter_(lower, end) });
     taken.push([mt.index, end]);
   }
   re = new RegExp('\\b(\\d{1,2})(?::(\\d{2}))?\\s*' + AP + '(?![a-z])', 'g');
@@ -241,7 +255,7 @@ function findTimes_(lower) {
     var hour = +mt[2];
     if (!free(hourStart) || hour > 23 || (mt[4] && (hour < 1 || hour > 12))) continue;
     out.push({
-      h: to24_(hour, mt[4]), min: +mt[3] || 0, index: hourStart, len: mt[0].length - mt[1].length,
+      h: mt[4] ? to24_(hour, mt[4]) : guessPm_(hour, mt[2]), min: +mt[3] || 0, index: hourStart, len: mt[0].length - mt[1].length,
       offset: tzAfter_(lower, re.lastIndex),
     });
     taken.push([hourStart, re.lastIndex]);
@@ -249,7 +263,7 @@ function findTimes_(lower) {
   re = /\b([01]?\d|2[0-3]):([0-5]\d)\b(?!\s*(?:a\.?m|p\.?m))/g;
   while ((mt = re.exec(lower))) {
     if (!free(mt.index)) continue;
-    out.push({ h: +mt[1], min: +mt[2], index: mt.index, len: mt[0].length, offset: tzAfter_(lower, mt.index + mt[0].length) });
+    out.push({ h: guessPm_(+mt[1], mt[1]), min: +mt[2], index: mt.index, len: mt[0].length, offset: tzAfter_(lower, mt.index + mt[0].length) });
   }
   re = /\b(noon|midday)\b/g;
   while ((mt = re.exec(lower))) out.push({ h: 12, min: 0, index: mt.index, len: mt[0].length, offset: null });

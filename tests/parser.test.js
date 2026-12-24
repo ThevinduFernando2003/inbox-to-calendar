@@ -52,13 +52,13 @@ test('recognizes a day offset and handles crossing the end of the month', () => 
 });
 
 test('recognizes half-past hours with or without a meridiem', () => {
-  assert.equal(when(parse('Team meeting', 'Tomorrow at half past two.')), '2026-12-24 02:30');
+  assert.equal(when(parse('Team meeting', 'Tomorrow at half past two.')), '2026-12-24 14:30');
   assert.equal(when(parse('Team meeting', 'Tomorrow at half past two p.m.')), '2026-12-24 14:30');
   const midnight = parse('Team meeting', 'Tomorrow at half past 12 AM UTC.');
   assert.equal(when(midnight), '2026-12-24 00:30');
   assert.equal(midnight.time.offset, 0);
   assert.equal(when(parse('Team meeting', 'Tomorrow, half past thirteen.')), '2026-12-24');
-  assert.equal(when(parse('Team meeting', 'Tomorrow, half past 2:40.')), '2026-12-24 02:40');
+  assert.equal(when(parse('Team meeting', 'Tomorrow, half past 2:40.')), '2026-12-24 14:40');
 });
 
 test('a date without a year rolls into next year when needed', () => {
@@ -164,4 +164,30 @@ test('marks Spanish cancellations and preserves 24-hour clock precedence', () =>
   assert.equal(cancelled?.cancelled, true);
   assert.equal(when(parse('Reunión', 'El 5 de enero a las 10:30 - 11:30.')), '2027-01-05 10:30');
   assert.equal(parse('Reunión', 'El 5 de enero a las 10:30 - 11:30.')?.durationMin, 60);
+});
+
+test('times with no am/pm between 1 and 6 are read as afternoon (#7)', () => {
+  assert.equal(when(parse('Team meeting', 'Team meeting tomorrow at half past two')), '2026-12-24 14:30');
+  assert.equal(when(parse('Team meeting', 'Team meeting tomorrow at half past 4')), '2026-12-24 16:30');
+  assert.equal(when(parse('Call', 'Call tomorrow at 2:30')), '2026-12-24 14:30');
+  assert.equal(when(parse('Call', 'Call tomorrow at 6:00')), '2026-12-24 18:00');
+  assert.equal(when(parse('Reunión', 'La reunión es el 5 de enero a las 3.')), '2027-01-05 15:00');
+  const range = parse('Workshop', 'Workshop on 5 Jan, 2:00-3:30');
+  assert.equal(when(range), '2027-01-05 14:00');
+  assert.equal(range.durationMin, 90);
+  const evening = parse('Study session', 'Study session on 5 Jan, 6:30 - 7:30');
+  assert.equal(when(evening), '2027-01-05 18:30');
+  assert.equal(evening.durationMin, 60);
+});
+
+test('am/pm, leading zeros, 24-hour times and morning hours are left alone (#7)', () => {
+  assert.equal(when(parse('Flight', 'Flight check-in tomorrow at 02:30')), '2026-12-24 02:30');
+  assert.equal(when(parse('Call', 'Call tomorrow at 2:30 am')), '2026-12-24 02:30');
+  assert.equal(when(parse('Call', 'Call tomorrow at half past two a.m.')), '2026-12-24 02:30');
+  assert.equal(when(parse('Call', 'Call tomorrow at 2:30pm')), '2026-12-24 14:30');
+  assert.equal(when(parse('Standup', 'Standup tomorrow at 9:00')), '2026-12-24 09:00');
+  assert.equal(when(parse('Standup', 'Standup tomorrow at 7:30')), '2026-12-24 07:30');
+  assert.equal(when(parse('Review meeting', 'Review meeting tomorrow at 14:00')), '2026-12-24 14:00');
+  assert.equal(when(parse('Reunión', 'La reunión es el 5 de enero a las 10.')), '2027-01-05 10:00');
+  assert.equal(when(parse('Cita', 'Tengo una cita el 24 de diciembre a la 1 a. m.')), '2026-12-24 01:00');
 });
