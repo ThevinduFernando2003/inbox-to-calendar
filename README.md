@@ -4,6 +4,11 @@
 
 It works even if you never opened the email, and even when your computer is off. It runs inside your own Google account as a Google Apps Script.
 
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" width="640" alt="Inbox to Calendar dashboard showing events added from email and recent activity">
+  <br><sub>The dashboard, shown here with sample data.</sub>
+</p>
+
 ## What it picks up
 - **Calendar invitations** (Google, Outlook, Zoom, Teams). If the invitation is already in your calendar, it just adds the reminders.
 - **Plain emails about meetings and dates**, for example:
@@ -55,6 +60,10 @@ Shows whether it's on, when it last checked, upcoming events it added, and recen
 - Relative phrases include “in 3 days” and “end of the month”, based on when the email was received. Times with no am/pm between 1 and 6 (“half past two”, “3:30”) are read as afternoon, because meetings are rarely at that time of night. Write “2:30 am” or “02:30” for early morning.
 - Choose the calendar, the addresses to watch, and the summary emails
 - **Turn off.** Events already added stay in your calendar.
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" width="640" alt="Dashboard settings: reminders, meeting length, date order and addresses to watch">
+</p>
 
 ## Limits
 - The parser recognizes common Spanish dates and times such as “reunión el 5 de enero a las 10” and “el próximo miércoles”.
